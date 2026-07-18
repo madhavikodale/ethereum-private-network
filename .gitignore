@@ -1,0 +1,39 @@
+# Runtime artifacts
+logs/
+*.pid
+*.log
+*.lock
+LOCK
+FLOCK
+
+# Geth databases and chain data
+**/geth/chaindata/
+**/geth/lightchaindata/
+**/geth/nodes/
+**/geth/ethash/
+**/geth/bloombits/
+**/geth/blobpool/
+**/geth/LOCK
+**/geth/nodekey
+**/geth/jwtsecret
+**/geth/transactions.rlp
+**/geth/ancient/
+
+# Keystore password files (keep keystores, exclude plaintext passwords)
+node*/password.txt
+
+# OS / Editor
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Backup files
+*.bak
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Temporary helper outputs
+get-enodes.py
