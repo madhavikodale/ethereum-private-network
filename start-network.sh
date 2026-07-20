@@ -1,29 +1,25 @@
 #!/bin/bash
 set -euo pipefail
 
-# Start a 4-node Geth PoW network on 127.0.0.1
-# Uses static admin_addPeer instead of bootnode binary.
+# Start a 4-node Geth execution-layer network on 127.0.0.1.
+# This network is post-merge (PoS); a consensus client or engine driver is
+# required to produce blocks. Use ./start-engine-driver.sh to drive block
+# production after the execution layer is up.
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
 
-ENODE1="enode://7a9a2a52fcdcf35dc5deaf20464e8dd7ca0ec7f1a25b65f7e6e33ec77fdbafe158a8369264043167a59159c0c2a91913c2c0517cf66a1c0323388d1675d6b95d@127.0.0.1:30303"
-ENODE2="enode://6439b7740df76b90146301f0cdd632c0a3452835920b2875a371b4a0867b0f92d01cc508d53bb4af2d36db0cf463ab82a92586f6509a7c24ef73cd9c3acf3dbb@127.0.0.1:30304"
-ENODE3="enode://c658504c72eab81cb84fecc0eb551930f2726ccf9bbf73786be433d522d6d0160f02ad16d712e338b43df3b61fbb5cd35e3392c515ba8b3e686137278efba709@127.0.0.1:30305"
-ENODE4="enode://4369092807fe653b5110a7486cd5ca8728eb3944820ba16f38c407089bf4e988afba0f26115a9ddd75181d3934687716a31be7da69de8d970e64c393fff1f492@127.0.0.1:30306"
+ENODE1="enode://ce4fe4e1de261b23321440304bd6fafa2f4f00ff401d5af2f751e1fab6bd86f64fcd3bb4aeff42352acf93a74730d24f2c856736ba9a67a44024d227a65cfb7f@127.0.0.1:30303"
+ENODE2="enode://73933704cee5d643ff1afe6aeecccf6449dc1dc923745672d0ae20a66bc8558b563484589afb8ccd7211c9f73efe797ec487ab656716b686f37e0c954c1a1fed@127.0.0.1:30304"
+ENODE3="enode://6c2b3219c0964bcc319c52186b18320caa142b4ee49a01fd3c976253c54fee59ce899e8870d6148ae9fe0a9d8aae779588f3096bd7bde47fb1f3d6eab8afdc2e@127.0.0.1:30305"
+ENODE4="enode://cfbd3180e139142a796d1745c71b20bec07db00c3478c8d62bfa1e7e9f64de82780222ac6e100e40c602b10796bf41ea1d11fec456d01f8b4e2698f0ee4a7070@127.0.0.1:30306"
 
 ALL_ENODES=($ENODE1 $ENODE2 $ENODE3 $ENODE4)
 RPCPORTS=(8545 8546 8547 8548)
 P2PPORTS=(30303 30304 30305 30306)
+JWTSECRET="${PROJECT_DIR}/jwtsecret"
 
 mkdir -p logs
-
-extract_coinbase() {
-  local NODE=$1
-  local file
-  file=$(ls -1 "${NODE}/keystore/" | grep -E '^UTC--' | head -1)
-  echo "0x${file##*--}"
-}
 
 start_node() {
   local NODE=$1 PORT=$2 RPCPORT=$3
@@ -35,10 +31,7 @@ start_node() {
     return
   fi
 
-  local COINBASE
-  COINBASE=$(extract_coinbase "$NODE")
-
-  echo "Starting ${NODE} (p2p=${PORT}, rpc=${RPCPORT}, coinbase=${COINBASE})..."
+  echo "Starting ${NODE} (p2p=${PORT}, rpc=${RPCPORT})..."
   nohup geth \
     --datadir "${NODE}" \
     --port "${PORT}" \
@@ -52,17 +45,16 @@ start_node() {
     --ws.addr 127.0.0.1 \
     --ws.port "$((RPCPORT + 1000))" \
     --ws.api eth,net,web3,admin,txpool,debug \
+    --authrpc.addr 127.0.0.1 \
     --authrpc.port "$((RPCPORT + 2000))" \
+    --authrpc.vhosts "*" \
+    --authrpc.jwtsecret "${JWTSECRET}" \
     --networkid 1515 \
-    --allow-insecure-unlock \
-    --unlock 0 \
-    --password "${NODE}/password.txt" \
-    --mine \
-    --miner.etherbase "${COINBASE}" \
+    --syncmode full \
     --maxpeers 10 \
     --snapshot=false \
     > "${LOGFILE}" 2>&1 &
-echo $! > "${PIDFILE}"
+  echo $! > "${PIDFILE}"
 }
 
 start_node node1 30303 8545
@@ -97,4 +89,5 @@ for i in 0 1 2 3; do
 done
 
 echo ""
-echo "Geth network started. Use ./status.sh to check connectivity."
+echo "Geth execution-layer network started. Use ./status.sh to check connectivity."
+echo "Next: start the consensus layer with ./start-engine-driver.sh"
